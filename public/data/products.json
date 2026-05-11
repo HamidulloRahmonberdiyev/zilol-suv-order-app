@@ -1,0 +1,32 @@
+[
+  {
+    "id": "1",
+    "product_id": 5,
+    "name": "Toza Suv 19L",
+    "volume": "Premium sifatli • 19 litr",
+    "price": 15000,
+    "badge": "Ommabop",
+    "gradient": "from-indigo-100 to-sky-50",
+    "image": "/images/bottle-19l.png"
+  },
+  {
+    "id": "2",
+    "product_id": 5,
+    "name": "Toza Suv 10L",
+    "volume": "PET • 10 litr",
+    "price": 10000,
+    "badge": "Premium",
+    "gradient": "from-blue-100 to-sky-50",
+    "image": "/images/bottle-10l.png"
+  },
+  {
+    "id": "3",
+    "product_id": 6,
+    "name": "Pompa",
+    "volume": "Eng ko'p sotilgan",
+    "price": 40000,
+    "badge": "",
+    "gradient": "from-sky-100 to-cyan-50",
+    "image": "/images/pompa.png"
+  }
+]

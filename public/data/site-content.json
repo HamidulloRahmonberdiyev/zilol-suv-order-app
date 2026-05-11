@@ -1,0 +1,30 @@
+{
+  "companyName": "Samarqand suvlari",
+  "phoneNumber": "+998 90 450 90 77",
+  "heroBadge": "Artezian ichimlik suvi",
+  "heroTitle": "Zilol suv — eshigingiz oldida",
+  "heroDescription": "150 metr chuqurlikdagi xususiy quduqdan olingan tabiiy suv. 12 bosqichli filtratsiya va bepul yetkazib berish bilan.",
+  "heroPoints": [
+    "Kunlik tezkor yetkazib berish",
+    "Sifat kafolati va sanitariya nazorati",
+    "Qulay narx va aksiyalar"
+  ],
+  "todayOfferLabel": "Bugungi taklif",
+  "todayOfferTitle": "19L + 1 aksiya",
+  "todayOfferDescription": "10 ta 19L suv buyurtma qilsangiz — 1 tasi sovg'a.",
+  "todayOfferItems": [
+    "Har kuni 08:00 dan 19:00 gacha",
+    "Bepul yetkazib berish",
+    "Doimiy mijozlar uchun chegirma"
+  ],
+  "productsSectionTitle": "Har bir holat uchun qulay format",
+  "aboutTitle": "10 yildan beri O'zbekistonda sifatli ichimlik suvi",
+  "aboutDescription": "Toza Suv kompaniyasi xususiy artezian quduqdan olingan tabiiy suvni ko'p bosqichli filtrlashdan o'tkazib, mijozlarga yetkazib beradi. Biz uchun asosiy qadriyat — sifat, tezlik va ishonchli xizmat.",
+  "aboutHighlights": [
+    "Artezian quduqdan olinadigan tabiiy suv",
+    "12 bosqichli tozalash texnologiyasi",
+    "Mijozga yo'naltirilgan xizmat ko'rsatish",
+    "Doimiy yangilanib boradigan aksiyalar"
+  ],
+  "aboutImage": "/images/delivery.png"
+}
