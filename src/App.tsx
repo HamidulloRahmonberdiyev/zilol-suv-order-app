@@ -1,12 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useContent } from "./hooks/useContent";
 import { useToast } from "./hooks/useToast";
 import { detectCurrentAddress } from "./services/locationService";
 import { createOrder, findOrCreateCustomerId } from "./services/orderService";
-import { loadUser, saveUser } from "./services/userStorage";
-import type { AddressMode, Product, SiteContent, User } from "./types/domain";
+import { clearUser, loadUser, saveUser } from "./services/userStorage";
+import { formatUserName, type AddressMode, type Product, type SiteContent, type User } from "./types/domain";
 import { formatPrice } from "./utils/format";
-import { toTelHref } from "./utils/phone";
+import {
+  formatUzbekPhoneInput,
+  isValidUzbekPhone,
+  toTelHref,
+  UZBEK_PHONE_PLACEHOLDER,
+} from "./utils/phone";
 
 function App() {
   const [user, setUser] = useState<User | null>(() => loadUser());
@@ -40,6 +45,14 @@ function App() {
     setShowRegister(false);
     setShowOrder(true);
     showToast("Ro'yxatdan o'tish muvaffaqiyatli!");
+  };
+
+  const handleLogout = () => {
+    clearUser();
+    setUser(null);
+    setShowRegister(false);
+    setShowOrder(false);
+    showToast("Tizimdan chiqdingiz.");
   };
 
   const handleOrderSubmit = async ({
@@ -83,6 +96,7 @@ function App() {
         phoneNumber={siteContent.phoneNumber}
         user={user}
         onLogin={() => setShowRegister(true)}
+        onLogout={handleLogout}
         onOrder={() => handleOrderClick()}
       />
 
@@ -98,6 +112,8 @@ function App() {
         onPreviewImage={(src, alt) => setImagePreview({ src, alt })}
         onOrder={handleOrderClick}
       />
+
+      <OrderChannels />
 
       <Features />
 
@@ -145,12 +161,14 @@ function Header({
   phoneNumber,
   user,
   onLogin,
+  onLogout,
   onOrder,
 }: {
   companyName: string;
   phoneNumber: string;
   user: User | null;
   onLogin: () => void;
+  onLogout: () => void;
   onOrder: () => void;
 }) {
   return (
@@ -172,6 +190,9 @@ function Header({
           <a href="#features" className="transition hover:text-sky-600">
             Afzalliklar
           </a>
+          <a href="#order-channels" className="transition hover:text-sky-600">
+            Buyurtma
+          </a>
           <a href="#about" className="transition hover:text-sky-600">
             Biz haqimizda
           </a>
@@ -185,10 +206,7 @@ function Header({
             Qo'ng'iroq qilish
           </a>
           {user ? (
-            <span className="hidden items-center gap-2 rounded-full bg-sky-50 px-3 py-1.5 text-sm font-medium text-sky-700 sm:inline-flex">
-              <UserIcon className="h-4 w-4" />
-              {user.name}
-            </span>
+            <ProfileMenu user={user} onLogout={onLogout} />
           ) : (
             <button
               onClick={onLogin}
@@ -206,6 +224,68 @@ function Header({
         </div>
       </div>
     </header>
+  );
+}
+
+function ProfileMenu({ user, onLogout }: { user: User; onLogout: () => void }) {
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={menuRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex items-center gap-2 rounded-full bg-sky-50 px-3 py-1.5 text-sm font-medium text-sky-700 transition hover:bg-sky-100"
+        aria-expanded={open}
+        aria-haspopup="menu"
+      >
+        <UserIcon className="h-4 w-4" />
+        {formatUserName(user)}
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          className="absolute top-full right-0 z-50 mt-2 w-56 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1 shadow-xl shadow-slate-200/60"
+        >
+          <div className="border-b border-slate-100 px-4 py-3">
+            <p className="text-sm font-semibold text-slate-900">{formatUserName(user)}</p>
+            <p className="mt-0.5 text-xs text-slate-500">{user.phone}</p>
+          </div>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onLogout();
+            }}
+            className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-medium text-rose-600 transition hover:bg-rose-50"
+          >
+            <LogoutIcon className="h-4 w-4" />
+            Chiqish
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -470,6 +550,170 @@ function ImagePreviewModal({
   );
 }
 
+const TELEGRAM_BOT_URL = "https://t.me/samarqand_suvlar_bot";
+const TELEGRAM_BOT_USERNAME = "@samarqand_suvlar_bot";
+const PLAY_STORE_URL =
+  "https://play.google.com/store/apps/details?id=com.fozilashurov.zilolwater&pli=1";
+
+function OrderChannels() {
+  return (
+    <section
+      id="order-channels"
+      className="relative overflow-hidden py-20 sm:py-28"
+    >
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-slate-900 via-slate-900 to-sky-950" />
+      <div className="pointer-events-none absolute -top-32 left-1/4 h-96 w-96 rounded-full bg-sky-500/20 blur-3xl" />
+      <div className="pointer-events-none absolute right-0 -bottom-32 h-96 w-96 rounded-full bg-cyan-400/15 blur-3xl" />
+      <div
+        className="pointer-events-none absolute inset-0 opacity-[0.04]"
+        style={{
+          backgroundImage:
+            "radial-gradient(circle at 1px 1px, white 1px, transparent 0)",
+          backgroundSize: "28px 28px",
+        }}
+      />
+
+      <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="mx-auto max-w-2xl text-center">
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-sky-200 backdrop-blur">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-400" />
+            Qulay buyurtma kanallari
+          </span>
+          <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-white sm:text-4xl md:text-5xl">
+            Saytdan tashqari ham{" "}
+            <span className="bg-gradient-to-r from-sky-300 via-cyan-200 to-blue-300 bg-clip-text text-transparent">
+              buyurtma bering
+            </span>
+          </h2>
+          <p className="mt-4 text-base text-slate-300 sm:text-lg">
+            Telegram bot yoki mobil ilova orqali — bir necha bosqichda suv
+            buyurtmasi, tezkor yetkazib berish va qo&apos;llab-quvvatlash.
+          </p>
+        </div>
+
+        <div className="mt-12 grid gap-6 lg:grid-cols-2 lg:gap-8">
+          <a
+            href={TELEGRAM_BOT_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group relative overflow-hidden rounded-[1.75rem] border border-white/10 bg-gradient-to-br from-[#229ED9]/20 via-slate-800/80 to-slate-900/90 p-6 shadow-2xl shadow-sky-900/40 transition duration-500 hover:-translate-y-1 hover:border-sky-400/40 hover:shadow-sky-500/25 sm:p-8"
+          >
+            <div className="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-[#229ED9]/30 blur-3xl transition duration-500 group-hover:bg-[#229ED9]/45" />
+            <div className="relative flex h-full flex-col">
+              <div className="flex items-start justify-between gap-4">
+                <span className="inline-grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-[#229ED9] to-[#1a7fb5] text-white shadow-lg shadow-sky-500/40">
+                  <TelegramIcon className="h-7 w-7" />
+                </span>
+                <span className="rounded-full border border-sky-300/30 bg-sky-400/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-sky-200">
+                  Tez va oson
+                </span>
+              </div>
+
+              <h3 className="mt-6 text-2xl font-extrabold text-white sm:text-3xl">
+                Telegram bot
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-300 sm:text-base">
+                Chatda mahsulot tanlang, manzil va miqdorni yuboring — operator
+                siz bilan darhol bog&apos;lanadi.
+              </p>
+
+              <ul className="mt-5 space-y-2.5">
+                {[
+                  "Ro'yxatdan o'tish shart emas",
+                  "Buyurtma holatini kuzatish",
+                  "24/7 qo'llab-quvvatlash",
+                ].map((item) => (
+                  <li
+                    key={item}
+                    className="flex items-center gap-2.5 text-sm text-slate-200"
+                  >
+                    <span className="grid h-5 w-5 flex-none place-items-center rounded-full bg-sky-400/20 text-sky-300">
+                      <CheckIcon className="h-3 w-3" />
+                    </span>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-auto pt-8">
+                <span className="mb-3 block font-mono text-sm text-sky-300/90">
+                  {TELEGRAM_BOT_USERNAME}
+                </span>
+                <span className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#229ED9] to-[#1a8ec4] px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-sky-600/30 transition group-hover:shadow-sky-500/50 sm:w-auto sm:justify-start">
+                  Botni ochish
+                  <ArrowRightIcon className="h-4 w-4 transition group-hover:translate-x-1" />
+                </span>
+              </div>
+            </div>
+          </a>
+
+          <a
+            href={PLAY_STORE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group relative overflow-hidden rounded-[1.75rem] border border-white/10 bg-gradient-to-br from-indigo-500/20 via-slate-800/80 to-slate-900/90 p-6 shadow-2xl shadow-indigo-900/40 transition duration-500 hover:-translate-y-1 hover:border-indigo-400/40 hover:shadow-indigo-500/25 sm:p-8"
+          >
+            <div className="pointer-events-none absolute -bottom-16 -left-16 h-48 w-48 rounded-full bg-indigo-500/25 blur-3xl transition duration-500 group-hover:bg-indigo-500/40" />
+            <div className="relative flex h-full flex-col">
+              <div className="flex items-start justify-between gap-4">
+                <span className="inline-grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-indigo-500 to-blue-600 text-white shadow-lg shadow-indigo-500/40">
+                  <SmartphoneIcon className="h-7 w-7" />
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-200 backdrop-blur">
+                  <AndroidIcon className="h-3.5 w-3.5 text-[#3DDC84]" />
+                  Android
+                </span>
+              </div>
+
+              <h3 className="mt-6 text-2xl font-extrabold text-white sm:text-3xl">
+                Zilol Water ilovasi
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-300 sm:text-base">
+                Google Play&apos;dagi rasmiy ilova — turli hajmdagi idishlar,
+                tezkor yetkazish va qulay buyurtma tarixi.
+              </p>
+
+              <ul className="mt-5 space-y-2.5">
+                {[
+                  "Bir necha bosqichda buyurtma",
+                  "Mahsulotlar katalogi",
+                  "Telefonda doim qo'lingizda",
+                ].map((item) => (
+                  <li
+                    key={item}
+                    className="flex items-center gap-2.5 text-sm text-slate-200"
+                  >
+                    <span className="grid h-5 w-5 flex-none place-items-center rounded-full bg-indigo-400/20 text-indigo-300">
+                      <CheckIcon className="h-3 w-3" />
+                    </span>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-auto flex flex-col gap-4 pt-8 sm:flex-row sm:items-end sm:justify-between">
+                <GooglePlayBadge className="hidden sm:flex" />
+                <span className="inline-flex w-full flex-col items-stretch gap-3 sm:w-auto sm:items-end">
+                  <GooglePlayBadge className="sm:hidden" />
+                  <span className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-500 to-blue-600 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-indigo-600/30 transition group-hover:shadow-indigo-500/40">
+                    Ilovani yuklab olish
+                    <ArrowRightIcon className="h-4 w-4 transition group-hover:translate-x-1" />
+                  </span>
+                </span>
+              </div>
+            </div>
+          </a>
+        </div>
+
+        <p className="mt-10 text-center text-sm text-slate-400">
+          Veb-sayt, Telegram va mobil ilova — barchasi bir xil sifatli suv va
+          tezkor yetkazib berish xizmati.
+        </p>
+      </div>
+    </section>
+  );
+}
+
 function Features() {
   const items = [
     {
@@ -703,19 +947,20 @@ function RegisterModal({
   onClose: () => void;
   onSubmit: (u: User) => void;
 }) {
-  const [name, setName] = useState(initial?.name ?? "");
-  const [phone, setPhone] = useState(initial?.phone ?? "+998 ");
+  const [firstName, setFirstName] = useState(initial?.firstName ?? "");
+  const [phone, setPhone] = useState(() =>
+    initial?.phone ? formatUzbekPhoneInput(initial.phone) : formatUzbekPhoneInput(""),
+  );
   const [homeAddress, setHomeAddress] = useState(initial?.homeAddress ?? "");
   const [error, setError] = useState<string | null>(null);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (name.trim().length < 2) {
+    if (firstName.trim().length < 2) {
       setError("Ismni to'liq kiriting");
       return;
     }
-    const digits = phone.replace(/\D/g, "");
-    if (digits.length < 12) {
+    if (!isValidUzbekPhone(phone)) {
       setError("Telefon raqamni to'liq kiriting");
       return;
     }
@@ -724,7 +969,8 @@ function RegisterModal({
       return;
     }
     onSubmit({
-      name: name.trim(),
+      firstName: firstName.trim(),
+      lastName: "",
       phone: phone.trim(),
       homeAddress: homeAddress.trim(),
     });
@@ -737,11 +983,11 @@ function RegisterModal({
       onClose={onClose}
     >
       <form onSubmit={submit} className="space-y-4">
-        <Field label="Ismingiz">
+        <Field label="Ism">
           <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Masalan: Aziz Karimov"
+            value={firstName}
+            onChange={(e) => setFirstName(e.target.value)}
+            placeholder="Masalan: Aziz"
             className="input"
             autoFocus
           />
@@ -750,9 +996,16 @@ function RegisterModal({
         <Field label="Telefon raqam">
           <input
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
+            onChange={(e) => setPhone(formatUzbekPhoneInput(e.target.value))}
+            onKeyDown={(e) => {
+              if (e.key === "Backspace" && phone.replace(/\D/g, "").length <= 3) {
+                e.preventDefault();
+                setPhone(formatUzbekPhoneInput(""));
+              }
+            }}
             inputMode="tel"
-            placeholder="+998 90 123 45 67"
+            autoComplete="tel"
+            placeholder={UZBEK_PHONE_PLACEHOLDER}
             className="input"
           />
         </Field>
@@ -907,7 +1160,7 @@ function OrderModal({
   return (
     <ModalShell
       title="Buyurtma berish"
-      subtitle={`${user.name} • ${user.phone}`}
+      subtitle={`${formatUserName(user)} • ${user.phone}`}
       onClose={onClose}
     >
       <form onSubmit={submit} className="space-y-5">
@@ -1181,6 +1434,20 @@ function UserIcon({ className }: IconProps) {
   );
 }
 
+function LogoutIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
+      <path
+        d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 function HomeIcon({ className }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
@@ -1299,6 +1566,85 @@ function SpinnerIcon({ className }: IconProps) {
         d="M21 12a9 9 0 0 1-9 9"
         stroke="currentColor"
         strokeWidth="2.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function TelegramIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
+      <path d="M21.94 4.66a1.4 1.4 0 0 0-1.45-.2L3.1 11.24a1.08 1.08 0 0 0 .08 2l4.55 1.52 1.74 5.28a1.1 1.1 0 0 0 1.05.76 1.12 1.12 0 0 0 1-.63l1.68-3.47 3.93 2.9a1.14 1.14 0 0 0 1.78-.68l2.14-11.26ZM9.26 13.52 17.65 7.1l-6.73 5.86-.28 2.83-1.1-3.35 3.72-3.72Z" />
+    </svg>
+  );
+}
+
+function GooglePlayBadge({ className = "" }: { className?: string }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-3 rounded-xl border border-white/15 bg-black/40 px-4 py-2.5 backdrop-blur-md ${className}`}
+      aria-hidden
+    >
+      <GooglePlayIcon className="h-9 w-9 shrink-0" />
+      <span className="flex flex-col leading-none">
+        <span className="text-[10px] font-medium uppercase tracking-wide text-slate-300">
+          Yuklab oling
+        </span>
+        <span className="mt-0.5 text-base font-semibold text-white">Google Play</span>
+      </span>
+    </span>
+  );
+}
+
+function GooglePlayIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden>
+      <path
+        fill="#EA4335"
+        d="M3 20.5V3.5C3 2.91 3.34 2.39 3.84 2.15L13.69 12 3.84 21.85C3.34 21.61 3 21.09 3 20.5Z"
+      />
+      <path
+        fill="#FBBC04"
+        d="M16.81 15.12 6.05 21.34 14.54 12.85 16.81 15.12Z"
+      />
+      <path
+        fill="#4285F4"
+        d="M20.16 10.81C20.5 11.08 20.75 11.5 20.75 12C20.75 12.5 20.53 12.9 20.18 13.18L17.89 14.5 15.39 12 17.89 9.5 20.16 10.81Z"
+      />
+      <path
+        fill="#34A853"
+        d="M6.05 2.66 16.81 8.88 14.54 11.15 6.05 2.66Z"
+      />
+    </svg>
+  );
+}
+
+function AndroidIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
+      <path d="M17.6 9.5 19 6.7a.5.5 0 0 0-.9-.4l-1.5 2.9a7.9 7.9 0 0 0-8.2 0L6.9 6.3a.5.5 0 1 0-.9.4l1.4 2.8A7.9 7.9 0 0 0 4 14.5v3.5h1.5v-2.8a6.4 6.4 0 0 1-.2 1.6H18.7a6.4 6.4 0 0 1-.2-1.6v2.8H20v-3.5a7.9 7.9 0 0 0-2.4-5ZM9 13.2a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm6 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z" />
+    </svg>
+  );
+}
+
+function SmartphoneIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
+      <rect
+        x="7"
+        y="2.5"
+        width="10"
+        height="19"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="1.8"
+      />
+      <circle cx="12" cy="18.5" r="0.8" fill="currentColor" />
+      <path
+        d="M10 5.5h4"
+        stroke="currentColor"
+        strokeWidth="1.5"
         strokeLinecap="round"
       />
     </svg>

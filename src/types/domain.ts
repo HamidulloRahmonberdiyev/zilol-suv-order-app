@@ -1,8 +1,13 @@
 export type User = {
-  name: string;
+  firstName: string;
+  lastName: string;
   phone: string;
   homeAddress: string;
 };
+
+export function formatUserName(user: User): string {
+  return `${user.firstName} ${user.lastName}`.trim();
+}
 
 export type Product = {
   id: string;

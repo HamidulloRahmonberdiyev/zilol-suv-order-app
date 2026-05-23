@@ -39,14 +39,6 @@ function formatPhoneForStore(phone: string): string {
   return digits.startsWith("998") ? digits : `998${digits}`;
 }
 
-function splitName(fullName: string): { firstName: string; lastName: string } {
-  const [first, ...rest] = fullName.trim().split(/\s+/);
-  return {
-    firstName: first || "Mijoz",
-    lastName: rest.join(" ") || " ",
-  };
-}
-
 function parseId(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value === "string") {
@@ -95,15 +87,17 @@ export async function findOrCreateCustomerId(user: User): Promise<number> {
       Authorization: BASIC_AUTH,
     },
   });
-  if (!findRes.ok) {
+
+  if (findRes.ok) {
+    const findData = (await findRes.json()) as FindCustomerResponse;
+    const existingId = extractCustomerId(findData.data);
+    if (existingId) return existingId;
+  } else if (findRes.status !== 404) {
     throw new Error("Mijozni tekshirishda xatolik.");
   }
 
-  const findData = (await findRes.json()) as FindCustomerResponse;
-  const existingId = extractCustomerId(findData.data);
-  if (existingId) return existingId;
-
-  const { firstName, lastName } = splitName(user.name);
+  const firstName = user.firstName.trim() || "Mijoz";
+  const lastName = user.lastName.trim() || " ";
   const createRes = await fetch(`${BASE_URL}/customers/store`, {
     method: "POST",
     headers: {
